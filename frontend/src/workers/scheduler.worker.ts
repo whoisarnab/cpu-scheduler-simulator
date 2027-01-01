@@ -30,13 +30,15 @@ interface WasmSchedulingResult {
   totalExecutionTime: number;
 }
 
+type EmbindEnumValue = object;
+
 interface SchedulerModule {
-  Algorithm: Record<string, number>;
+  Algorithm: Record<string, EmbindEnumValue | null | undefined>;
   ProcessVector: new () => EmbindVector<ProcessInput> & {
     push_back(process: ProcessInput): void;
   };
   runScheduling(
-    algorithm: number,
+    algorithm: EmbindEnumValue,
     processes: EmbindVector<ProcessInput>,
     quantum: number,
   ): WasmSchedulingResult;
@@ -107,7 +109,7 @@ async function calculate(
 
     return request.algorithmIds.map((algorithm) => {
       const algorithmValue = module.Algorithm[algorithmConstants[algorithm]];
-      if (typeof algorithmValue !== "number") {
+      if (algorithmValue === undefined || algorithmValue === null) {
         throw new Error(`The WebAssembly engine does not expose ${algorithm}.`);
       }
       const result = module.runScheduling(

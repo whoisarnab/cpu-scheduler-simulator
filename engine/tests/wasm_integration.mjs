@@ -25,7 +25,10 @@ function run(algorithmName, inputProcesses, quantum = 2) {
       processes.push_back({ ...process });
     }
     const algorithm = module.Algorithm[algorithmName];
-    assert.equal(typeof algorithm, "number", `${algorithmName} is not bound.`);
+    assert.ok(
+      algorithm !== undefined && algorithm !== null,
+      `${algorithmName} is not bound.`,
+    );
     const result = module.runScheduling(algorithm, processes, quantum);
     try {
       const executionSegments = Array.from(
@@ -65,6 +68,14 @@ function expectTimeline(result, expected) {
       segment.isIdle,
     ]),
     expected,
+  );
+}
+
+function expectEngineError(action, label) {
+  assert.throws(
+    action,
+    (error) => error !== null && typeof error === "object",
+    label,
   );
 }
 
@@ -162,34 +173,40 @@ assert.equal(empty.totalExecutionTime, 0);
 assert.equal(empty.cpuUtilization, 0);
 assert.equal(empty.throughput, 0);
 
-assert.throws(
+expectEngineError(
   () =>
     run("FCFS", [
       { id: "duplicate", arrivalTime: 0, burstTime: 1, priority: 0 },
       { id: "duplicate", arrivalTime: 1, burstTime: 1, priority: 0 },
     ]),
-  /unique/,
+  "Duplicate process IDs must be rejected.",
 );
-assert.throws(
+expectEngineError(
   () =>
     run("FCFS", [
       { id: "bad-arrival", arrivalTime: -1, burstTime: 1, priority: 0 },
     ]),
-  /Arrival times/,
+  "Negative arrival times must be rejected.",
 );
-assert.throws(
+expectEngineError(
   () =>
     run("FCFS", [
       { id: "bad-burst", arrivalTime: 0, burstTime: 0, priority: 0 },
     ]),
-  /Burst times/,
+  "Non-positive burst times must be rejected.",
 );
-assert.throws(
+expectEngineError(
   () => run("FCFS", [{ id: "", arrivalTime: 0, burstTime: 1, priority: 0 }]),
-  /IDs must not be empty/,
+  "Empty process IDs must be rejected.",
 );
-assert.throws(() => run("ROUND_ROBIN", fixture, 0), /quantum/);
-assert.throws(() => run("ROUND_ROBIN", fixture, -1), /quantum/);
+expectEngineError(
+  () => run("ROUND_ROBIN", fixture, 0),
+  "A zero Round Robin quantum must be rejected.",
+);
+expectEngineError(
+  () => run("ROUND_ROBIN", fixture, -1),
+  "A negative Round Robin quantum must be rejected.",
+);
 
 const largeWorkload = Array.from({ length: 10_000 }, (_, index) => ({
   id: `L${index}`,

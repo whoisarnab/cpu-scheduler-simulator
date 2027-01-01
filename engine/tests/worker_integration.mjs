@@ -83,6 +83,11 @@ try {
     request(2, processes, algorithms),
     request(3, [], ["fcfs"]),
   ]);
+  assert.equal(
+    allAlgorithms.error,
+    undefined,
+    allAlgorithms.error?.message ?? "The worker failed to run all algorithms.",
+  );
   assert.equal(allAlgorithms.results.length, algorithms.length);
   assert.deepEqual(
     allAlgorithms.results.map((result) => result.algorithm),
@@ -91,6 +96,11 @@ try {
   assert.equal(allAlgorithms.results[0].executionSegments[0].processId, "P1");
   assert.equal(allAlgorithms.results[0].averageWaitingTime, 10 / 3);
   assert.equal(allAlgorithms.results[0].cpuUtilization, 100);
+  assert.equal(
+    emptyWorkload.error,
+    undefined,
+    emptyWorkload.error?.message ?? "The worker failed to run the empty workload.",
+  );
   assert.equal(emptyWorkload.results[0].totalExecutionTime, 0);
 
   const invalidQuantum = await request(4, processes, ["round-robin"], 0);
