@@ -49,7 +49,7 @@ function AlgorithmTick({ x = 0, y = 0, payload }: AlgorithmTickProps) {
         textAnchor="middle"
         fill="var(--muted-dark)"
         fontSize={11}
-        y={lines.length > 1 ? -2 : 4}
+        y={10}
       >
         <title>{fullName ?? label}</title>
         {lines.map((line, index) => (
