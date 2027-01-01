@@ -48,7 +48,7 @@ function AlgorithmTick({ x = 0, y = 0, payload }: AlgorithmTickProps) {
       <text
         textAnchor="middle"
         fill="var(--muted-dark)"
-        fontSize={9}
+        fontSize={11}
         y={lines.length > 1 ? -2 : 4}
       >
         <title>{fullName ?? label}</title>
@@ -56,7 +56,7 @@ function AlgorithmTick({ x = 0, y = 0, payload }: AlgorithmTickProps) {
           <tspan
             key={line}
             x={0}
-            dy={index === 0 ? 0 : 10}
+            dy={index === 0 ? 0 : 12}
           >
             {line}
           </tspan>
@@ -117,7 +117,7 @@ export function PerformanceChart({ results, metric }: PerformanceChartProps) {
             width={52}
             domain={[0, "auto"]}
             tickFormatter={(value: number) => Number(value).toFixed(1)}
-            tick={{ fill: "var(--muted-dark)", fontSize: 10 }}
+            tick={{ fill: "var(--muted-dark)", fontSize: 11 }}
           />
           <Tooltip<number, string>
             cursor={{ fill: "var(--surface-hover)" }}
@@ -128,8 +128,10 @@ export function PerformanceChart({ results, metric }: PerformanceChartProps) {
               borderRadius: 10,
               border: "1px solid var(--border)",
               background: "var(--surface)",
+              fontSize: 13,
+              lineHeight: 1.4,
             }}
-            labelStyle={{ color: "var(--text)", fontWeight: 700 }}
+            labelStyle={{ color: "var(--text)", fontSize: 13, fontWeight: 700 }}
             formatter={(value) => [
               formatMetric(Number(value), metric),
               definition.label,
