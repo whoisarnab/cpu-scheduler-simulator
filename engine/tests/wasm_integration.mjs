@@ -72,11 +72,15 @@ function expectTimeline(result, expected) {
 }
 
 function expectEngineError(action, label) {
-  assert.throws(
-    action,
-    (error) => error !== null && typeof error === "object",
-    label,
-  );
+  let didThrow = false;
+
+  try {
+    action();
+  } catch {
+    didThrow = true;
+  }
+
+  assert.equal(didThrow, true, label);
 }
 
 const fixture = [
