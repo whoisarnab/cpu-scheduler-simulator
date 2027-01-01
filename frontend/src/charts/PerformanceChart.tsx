@@ -25,6 +25,47 @@ interface PerformanceChartProps {
   metric: ComparisonMetric;
 }
 
+interface AlgorithmTickProps {
+  x?: number;
+  y?: number;
+  payload?: { value?: string };
+}
+
+function AlgorithmTick({ x = 0, y = 0, payload }: AlgorithmTickProps) {
+  const label = payload?.value ?? "";
+  const lines =
+    label === "Priority"
+      ? ["Prio"]
+      : label === "Priority · P"
+        ? ["Prio", "Preempt."]
+        : [label];
+  const fullName = algorithms.find(
+    (algorithm) => algorithm.shortName === label,
+  )?.name;
+
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text
+        textAnchor="middle"
+        fill="var(--muted-dark)"
+        fontSize={9}
+        y={lines.length > 1 ? -2 : 4}
+      >
+        <title>{fullName ?? label}</title>
+        {lines.map((line, index) => (
+          <tspan
+            key={line}
+            x={0}
+            dy={index === 0 ? 0 : 10}
+          >
+            {line}
+          </tspan>
+        ))}
+      </text>
+    </g>
+  );
+}
+
 export function PerformanceChart({ results, metric }: PerformanceChartProps) {
   const definition = comparisonMetrics.find((item) => item.id === metric);
   if (!definition) {
@@ -48,8 +89,15 @@ export function PerformanceChart({ results, metric }: PerformanceChartProps) {
       role="img"
       aria-label={`${definition.label} by algorithm, in ${definition.unit}`}
     >
+      <span className="chart-unit-label" aria-hidden="true">
+        Unit: {definition.unit}
+      </span>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 12, right: 8, bottom: 18, left: 24 }}>
+        <BarChart
+          data={data}
+          margin={{ top: 26, right: 14, bottom: 8, left: 8 }}
+          barCategoryGap="20%"
+        >
           <CartesianGrid
             vertical={false}
             stroke="var(--chart-grid)"
@@ -59,31 +107,17 @@ export function PerformanceChart({ results, metric }: PerformanceChartProps) {
             dataKey="name"
             axisLine={false}
             tickLine={false}
-            height={40}
-            tick={{ fill: "var(--muted)", fontSize: 10 }}
-            label={{
-              value: "Algorithm",
-              position: "insideBottom",
-              offset: -8,
-              fill: "var(--muted)",
-              fontSize: 9,
-            }}
+            height={48}
+            interval={0}
+            tick={<AlgorithmTick />}
           />
           <YAxis
             axisLine={false}
             tickLine={false}
-            width={42}
+            width={52}
             domain={[0, "auto"]}
-            tickFormatter={(value: number) => value.toFixed(2)}
-            tick={{ fill: "var(--muted)", fontSize: 9 }}
-            label={{
-              value: `${definition.label} (${definition.unit})`,
-              angle: -90,
-              position: "insideLeft",
-              fill: "var(--muted)",
-              fontSize: 9,
-              textAnchor: "middle",
-            }}
+            tickFormatter={(value: number) => Number(value).toFixed(1)}
+            tick={{ fill: "var(--muted-dark)", fontSize: 10 }}
           />
           <Tooltip<number, string>
             cursor={{ fill: "var(--surface-hover)" }}

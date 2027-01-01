@@ -3,6 +3,7 @@ import {
   Command,
   GitCompareArrows,
   LayoutDashboard,
+  X,
   PanelLeftClose,
   PanelLeftOpen,
   SlidersHorizontal,
@@ -22,6 +23,9 @@ interface SidebarProps {
   onNavigate: (page: PageId) => void;
   collapsed: boolean;
   onToggle: () => void;
+  isMobileViewport: boolean;
+  mobileOpen: boolean;
+  onClose: () => void;
 }
 
 export function Sidebar({
@@ -29,9 +33,22 @@ export function Sidebar({
   onNavigate,
   collapsed,
   onToggle,
+  isMobileViewport,
+  mobileOpen,
+  onClose,
 }: SidebarProps) {
   return (
-    <aside className={`sidebar ${collapsed ? "sidebar-collapsed" : ""}`}>
+    <aside
+      id="app-sidebar"
+      className={[
+        "sidebar",
+        collapsed ? "sidebar-collapsed" : "",
+        mobileOpen ? "sidebar-mobile-open" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      aria-hidden={isMobileViewport && !mobileOpen}
+    >
       <div className="brand-row">
         <div className="brand-mark"><Command size={19} strokeWidth={2.4} /></div>
         {!collapsed && (
@@ -39,10 +56,19 @@ export function Sidebar({
         )}
         <button
           className="icon-button sidebar-toggle"
+          type="button"
           onClick={onToggle}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+        </button>
+        <button
+          className="icon-button sidebar-close"
+          type="button"
+          onClick={onClose}
+          aria-label="Close navigation drawer"
+        >
+          <X size={19} />
         </button>
       </div>
       <div className="workspace-switch">
@@ -61,10 +87,13 @@ export function Sidebar({
             key={id}
             type="button"
             className={`nav-link ${activePage === id ? "nav-link-active" : ""}`}
-            onClick={() => onNavigate(id)}
             aria-current={activePage === id ? "page" : undefined}
             aria-label={label}
             title={collapsed ? label : undefined}
+            onClick={() => {
+              onNavigate(id);
+              onClose();
+            }}
           >
             <Icon size={18} strokeWidth={1.8} />
             {!collapsed && <span>{label}</span>}
@@ -79,7 +108,13 @@ export function Sidebar({
             <>
               <strong>Curious minds, welcome.</strong>
               <span>Explore how CPU decisions shape performance.</span>
-              <button type="button" onClick={() => onNavigate("learning")}>
+              <button
+                type="button"
+                onClick={() => {
+                  onNavigate("learning");
+                  onClose();
+                }}
+              >
                 Start learning ↗
               </button>
             </>

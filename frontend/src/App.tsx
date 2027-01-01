@@ -45,10 +45,53 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [collapsed, setCollapsed] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () => window.innerWidth <= 820,
+  );
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const simulationInProgress = useRef(false);
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => () => terminateSchedulerWorker(), []);
+
+  useEffect(() => {
+    function updateViewport() {
+      const isMobile = window.innerWidth <= 820;
+      setIsMobileViewport(isMobile);
+      if (isMobile) {
+        setCollapsed(false);
+      } else {
+        setMobileNavigationOpen(false);
+      }
+    }
+
+    window.addEventListener("resize", updateViewport);
+    return () => window.removeEventListener("resize", updateViewport);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileNavigationOpen) {
+      return;
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileNavigationOpen(false);
+      }
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileNavigationOpen]);
+
+  useEffect(() => {
+    if (!isMobileViewport || !mobileNavigationOpen) {
+      return;
+    }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isMobileViewport, mobileNavigationOpen]);
 
   async function simulate(
     algorithmIds: AlgorithmId[],
@@ -101,16 +144,52 @@ export default function App() {
     setError("");
   }
 
+  function navigateTo(page: PageId) {
+    setPage(page);
+    setMobileNavigationOpen(false);
+  }
+
+  function toggleNavigation() {
+    if (isMobileViewport) {
+      setMobileNavigationOpen((open) => !open);
+    } else {
+      setCollapsed((value) => !value);
+    }
+  }
+
   return (
     <div className="app-shell">
       <Sidebar
+        isMobileViewport={isMobileViewport}
+        mobileOpen={mobileNavigationOpen}
         activePage={page}
-        onNavigate={setPage}
+        onNavigate={navigateTo}
         collapsed={collapsed}
         onToggle={() => setCollapsed((value) => !value)}
+        onClose={() => setMobileNavigationOpen(false)}
       />
-      <main className={`main-content ${collapsed ? "main-content-expanded" : ""}`}>
-        <Topbar page={page} theme={theme} onToggleTheme={toggleTheme} />
+      {isMobileViewport && mobileNavigationOpen && (
+        <button
+          className="sidebar-backdrop"
+          type="button"
+          aria-label="Dismiss navigation"
+          onClick={() => setMobileNavigationOpen(false)}
+        />
+      )}
+      <main
+        className={`main-content ${
+          !isMobileViewport && collapsed ? "main-content-expanded" : ""
+        }`}
+      >
+        <Topbar
+          page={page}
+          theme={theme}
+          collapsed={collapsed}
+          isMobileViewport={isMobileViewport}
+          mobileNavigationOpen={mobileNavigationOpen}
+          onToggleNavigation={toggleNavigation}
+          onToggleTheme={toggleTheme}
+        />
         <div className="page-content">
           {error && <div className="error-banner" role="alert"><span className="error-icon">!</span><div><strong>Simulation couldn’t run</strong><span>{error}</span></div><button onClick={() => setError("")} aria-label="Dismiss error">×</button></div>}
           {page === "dashboard" && <DashboardPage result={latestResult} onNavigate={setPage} />}

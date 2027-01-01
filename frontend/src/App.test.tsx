@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -16,6 +22,7 @@ vi.mock("./services/scheduler", () => ({
 }));
 
 const mockedRunScheduling = vi.mocked(runScheduling);
+const originalWindowWidth = window.innerWidth;
 const simulatorResultFixture: SchedulingResult = {
   ...schedulingResultFixture,
   algorithm: "srtf",
@@ -32,6 +39,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  Object.defineProperty(window, "innerWidth", {
+    configurable: true,
+    value: originalWindowWidth,
+  });
   vi.restoreAllMocks();
 });
 
@@ -42,6 +53,52 @@ async function openSimulator(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("App simulation flow", () => {
+  it("collapses the desktop navigation from the dashboard header", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Collapse navigation" }),
+    );
+
+    expect(screen.getByRole("complementary")).toHaveClass("sidebar-collapsed");
+    expect(
+      screen.getByRole("button", { name: "Expand navigation" }),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("opens a mobile drawer and closes it after navigation, Escape, or backdrop click", async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      value: 390,
+    });
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "Open navigation" }));
+    expect(screen.getByRole("button", { name: "Close navigation" }))
+      .toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Close navigation drawer" }))
+      .toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dismiss navigation" }))
+      .toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Compare algorithms" }));
+    await screen.findByRole("heading", { name: "Same processes, six perspectives" });
+    expect(screen.getByRole("button", { name: "Open navigation" }))
+      .toHaveAttribute("aria-expanded", "false");
+
+    await user.click(screen.getByRole("button", { name: "Open navigation" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Open navigation" }))
+      .toHaveAttribute("aria-expanded", "false");
+
+    await user.click(screen.getByRole("button", { name: "Open navigation" }));
+    await user.click(screen.getByRole("button", { name: "Dismiss navigation" }));
+    expect(screen.getByRole("button", { name: "Open navigation" }))
+      .toHaveAttribute("aria-expanded", "false");
+  });
+
   it("keeps icon-only navigation and theme controls accessible", async () => {
     const user = userEvent.setup();
     render(<App />);

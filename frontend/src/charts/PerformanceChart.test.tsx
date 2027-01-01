@@ -28,6 +28,7 @@ describe("performance comparison charts", () => {
           name: `${definition.label} by algorithm, in ${definition.unit}`,
         }),
       ).toBeInTheDocument();
+      expect(screen.getByText(`Unit: ${definition.unit}`)).toBeVisible();
     },
   );
 });

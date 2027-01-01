@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import type { PageId } from "./Sidebar";
 import type { Theme } from "../hooks/useTheme";
 
@@ -14,10 +14,22 @@ const pageHeadings: Record<
 interface TopbarProps {
   page: PageId;
   theme: Theme;
+  collapsed: boolean;
+  isMobileViewport: boolean;
+  mobileNavigationOpen: boolean;
+  onToggleNavigation: () => void;
   onToggleTheme: () => void;
 }
 
-export function Topbar({ page, theme, onToggleTheme }: TopbarProps) {
+export function Topbar({
+  page,
+  theme,
+  collapsed,
+  isMobileViewport,
+  mobileNavigationOpen,
+  onToggleNavigation,
+  onToggleTheme,
+}: TopbarProps) {
   const now = new Date();
   const hour = now.getHours();
   const heading =
@@ -41,9 +53,35 @@ export function Topbar({ page, theme, onToggleTheme }: TopbarProps) {
       : pageHeadings[page];
   return (
     <header className="topbar">
-      <div>
-        <div className="eyebrow">{heading.eyebrow}</div>
-        <h1>{heading.title}</h1>
+      <div className="topbar-heading">
+        <button
+          className="icon-button navigation-toggle"
+          type="button"
+          aria-label={
+            isMobileViewport
+              ? mobileNavigationOpen
+                ? "Close navigation"
+                : "Open navigation"
+              : collapsed
+                ? "Expand navigation"
+                : "Collapse navigation"
+          }
+          aria-expanded={
+            isMobileViewport ? mobileNavigationOpen : !collapsed
+          }
+          aria-controls="app-sidebar"
+          onClick={onToggleNavigation}
+        >
+          {isMobileViewport && mobileNavigationOpen ? (
+            <X size={19} />
+          ) : (
+            <Menu size={19} />
+          )}
+        </button>
+        <div>
+          <div className="eyebrow">{heading.eyebrow}</div>
+          <h1>{heading.title}</h1>
+        </div>
       </div>
       <div className="topbar-actions">
         <button
