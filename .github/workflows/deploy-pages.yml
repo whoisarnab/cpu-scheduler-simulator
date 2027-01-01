@@ -1,0 +1,141 @@
+name: Build and deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Type-check frontend
+        run: npm --prefix frontend run typecheck
+
+      - name: Test frontend
+        run: npm --prefix frontend test
+
+      - name: Build and test native engine
+        run: |
+          cmake -S engine -B engine/build-release -DCMAKE_BUILD_TYPE=Release
+          cmake --build engine/build-release --parallel
+          ctest --test-dir engine/build-release --output-on-failure
+
+      - name: Install Emscripten SDK
+        shell: bash
+        run: |
+          git clone --depth 1 --branch 3.1.64 \
+            https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 3.1.64
+          "$RUNNER_TEMP/emsdk/emsdk" activate 3.1.64
+          echo "EMSDK=$RUNNER_TEMP/emsdk" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/emsdk/upstream/bin" >> "$GITHUB_PATH"
+
+      - name: Build Emscripten engine
+        run: |
+          emcmake cmake -S engine -B engine/build-wasm \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCPU_SCHEDULER_BUILD_WASM=ON
+          cmake --build engine/build-wasm --parallel
+
+      - name: Build relative-base frontend for worker integration tests
+        run: VITE_BASE_PATH=./ npm --prefix frontend run build
+
+      - name: Test WASM module and worker integration
+        run: ctest --test-dir engine/build-wasm --output-on-failure
+
+      - name: Build GitHub Pages site
+        env:
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+        run: npm --prefix frontend run build
+
+      - name: Verify production asset references
+        run: |
+          node --input-type=module <<'NODE'
+          import { existsSync, readFileSync, readdirSync } from "node:fs";
+          import { join, resolve, sep } from "node:path";
+
+          const repositoryName = process.env.GITHUB_REPOSITORY?.split("/").at(-1);
+          if (!repositoryName) throw new Error("GITHUB_REPOSITORY is unavailable.");
+          const base = `/${repositoryName}/`;
+          const dist = resolve("frontend/dist");
+          const html = readFileSync(join(dist, "index.html"), "utf8");
+          const references = [...html.matchAll(/\b(?:src|href)=["']([^"']+)["']/g)]
+            .map((match) => match[1]);
+          if (references.length === 0) throw new Error("No built asset references found.");
+
+          for (const reference of references) {
+            if (!reference.startsWith(base)) {
+              throw new Error(`Asset does not use the Pages base path: ${reference}`);
+            }
+            const assetPath = resolve(dist, decodeURIComponent(reference.slice(base.length)));
+            if (!assetPath.startsWith(`${dist}${sep}`) || !existsSync(assetPath)) {
+              throw new Error(`Built asset is missing: ${reference}`);
+            }
+          }
+
+          for (const asset of ["wasm/scheduler.js", "wasm/scheduler.wasm"]) {
+            if (!existsSync(join(dist, asset))) {
+              throw new Error(`Generated WebAssembly asset is missing: ${asset}`);
+            }
+          }
+
+          const assetsDirectory = join(dist, "assets");
+          const workerName = readdirSync(assetsDirectory).find(
+            (name) => name.startsWith("scheduler.worker-") && name.endsWith(".js"),
+          );
+          if (!workerName) throw new Error("Built scheduler worker was not found.");
+          const worker = readFileSync(join(assetsDirectory, workerName), "utf8");
+          if (!worker.includes(base) || !worker.includes("wasm/scheduler.js")) {
+            throw new Error("Worker does not resolve the WASM loader from the Pages base path.");
+          }
+
+          console.log(`Verified ${references.length} HTML assets and WASM/worker paths under ${base}`);
+          NODE
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
